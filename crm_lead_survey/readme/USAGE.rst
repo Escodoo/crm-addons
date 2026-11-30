@@ -22,8 +22,8 @@ moving the opportunity back to an earlier stage.
 
 To require one survey in particular, also fill **Required survey** on the
 stage. The opportunity then needs a completed participation *of that survey*
-to move forward; completed participations of other surveys do not unlock it. Leave it
-empty to accept any completed survey.
+to move forward; completed participations of other surveys do not unlock it.
+Leave it empty to accept any completed survey.
 
 Participations can also be searched and grouped by opportunity from
 *Surveys > Participations*.

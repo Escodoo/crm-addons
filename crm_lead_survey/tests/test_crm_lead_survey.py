@@ -163,6 +163,24 @@ class TestCrmLeadSurvey(TransactionCase):
         lead.write({"stage_id": self.stage_new.id})
         self.assertEqual(lead.stage_id, self.stage_new)
 
+    def test_write_same_stage_not_checked(self):
+        """Writing the stage the opportunity is already in is not a move."""
+        lead = self._create_lead(self.stage_required)
+        lead.write({"stage_id": self.stage_required.id})
+        self.assertEqual(lead.stage_id, self.stage_required)
+
+    def test_leave_required_stage_to_won_blocked_without_survey(self):
+        """Winning is also moving forward, so the survey is still required."""
+        stage_won = self.env["crm.stage"].create(
+            {"name": "Test Won", "sequence": 104, "is_won": True}
+        )
+        lead = self._create_lead(self.stage_required)
+        with self.assertRaises(ValidationError):
+            lead.write({"stage_id": stage_won.id})
+        self._start_survey(lead=lead).state = "done"
+        lead.write({"stage_id": stage_won.id})
+        self.assertEqual(lead.stage_id, stage_won)
+
     def test_create_lead_in_required_stage_allowed(self):
         lead = self._create_lead(self.stage_specific, name="Born Proposition")
         self.assertEqual(lead.stage_id, self.stage_specific)
