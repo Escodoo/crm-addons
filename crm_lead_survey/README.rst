@@ -26,8 +26,8 @@ This module links Survey participations to CRM opportunities.
 
 It adds a ``lead_id`` field on ``survey.user_input``, so every participation can
 point to the opportunity it was collected for, and it lets you mark CRM stages
-that the opportunity can only leave (moving forward) once it has a **completed** survey -
-either any survey, or a specific survey chosen on the stage.
+that the opportunity can only leave (moving forward) once it has a **completed**
+survey - either any survey, or a specific survey chosen on the stage.
 
 **Table of contents**
 
@@ -61,8 +61,8 @@ moving the opportunity back to an earlier stage.
 
 To require one survey in particular, also fill **Required survey** on the
 stage. The opportunity then needs a completed participation *of that survey*
-to move forward; completed participations of other surveys do not unlock it. Leave it
-empty to accept any completed survey.
+to move forward; completed participations of other surveys do not unlock it.
+Leave it empty to accept any completed survey.
 
 Participations can also be searched and grouped by opportunity from
 *Surveys > Participations*.
