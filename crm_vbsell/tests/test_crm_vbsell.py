@@ -14,7 +14,7 @@ from werkzeug.wrappers import Response
 
 from odoo import fields
 from odoo.exceptions import UserError, ValidationError
-from odoo.tests.common import TransactionCase
+from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.crm_vbsell.controllers.webhook import VbsellWebhook, signature_matches
 from odoo.addons.crm_vbsell.hooks import post_init_hook
@@ -49,7 +49,9 @@ class _ApiResponse:
         return self._payload
 
 
-class TestCrmVbsell(TransactionCase):
+class CrmVbsellCase(TransactionCase):
+    """Shared setup and helpers. It has no tests of its own."""
+
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -167,6 +169,8 @@ class TestCrmVbsell(TransactionCase):
             json.dumps(payload).encode(), secret=secret, header=header
         )
 
+
+class TestCrmVbsell(CrmVbsellCase):
     def test_invalid_signature_is_rejected(self):
         status, body = self._post(self._payload("qualified"), header="sha256=dead")
         self.assertEqual(status, 401)
@@ -1125,3 +1129,105 @@ class TestCrmVbsell(TransactionCase):
             self.assertFalse(event.opportunity_id)
             event.write({"partner_ids": [(6, 0, partner.ids)]})
         self.assertEqual(event.opportunity_id, lead)
+
+
+# Post-install: crm_ads_attribution depends on website_crm, so it is installed
+# after crm_vbsell and its fields do not exist yet when at-install tests run.
+@tagged("post_install", "-at_install")
+class TestCrmVbsellAdsAttribution(CrmVbsellCase):
+    def _require_ads_attribution(self):
+        if "ads_touch_ids" not in self.env["crm.lead"]._fields:
+            self.skipTest("crm_ads_attribution is not installed")
+
+    def _attributed_payload(self, new_stage, attribution, opportunity_id="opp-1"):
+        payload = self._payload(new_stage, opportunity_id=opportunity_id)
+        payload["data"]["opportunity"]["attribution"] = attribution
+        return payload
+
+    def _whatsapp_attribution(self, **overrides):
+        attribution = {
+            "gclid": "gclid-vbsell-1",
+            "utm_source": "google",
+            "utm_campaign": "Odoo ERP Search",
+            "clicked_at": 1764633600,
+            "channel": "whatsapp",
+            "match_method": "reference",
+            "reference": "WA-7K2M9Q",
+            "matched_at": "2026-12-02T12:00:00.000Z",
+        }
+        attribution.update(overrides)
+        return attribution
+
+    def _post_with_contact(self, payload):
+        with patch(
+            "odoo.addons.crm_vbsell.models.vbsell_api.requests.get",
+            return_value=self._contact_response(),
+        ):
+            return self._post(payload)
+
+    def test_created_lead_records_the_ad_touch(self):
+        self._require_ads_attribution()
+        status, body = self._post_with_contact(
+            self._attributed_payload("qualified", self._whatsapp_attribution())
+        )
+        self.assertEqual(status, 200)
+        lead = self.env["crm.lead"].browse(body["lead_id"])
+        touch = lead.ads_touch_id
+        self.assertEqual(lead.ads_click_id, "gclid-vbsell-1")
+        self.assertEqual(lead.ads_platform, "google")
+        self.assertEqual(touch.channel, "whatsapp")
+        self.assertEqual(touch.reference, "WA-7K2M9Q")
+        self.assertEqual(lead.campaign_id.name, "Odoo ERP Search")
+        # The VBSell source of the company is kept.
+        self.assertEqual(lead.source_id, self.source)
+        self.assertFalse(self._jobs(lead))
+
+    def test_unknown_channel_is_recorded_as_api(self):
+        self._require_ads_attribution()
+        status, body = self._post_with_contact(
+            self._attributed_payload(
+                "qualified", self._whatsapp_attribution(channel="telegram")
+            )
+        )
+        self.assertEqual(status, 200)
+        lead = self.env["crm.lead"].browse(body["lead_id"])
+        self.assertEqual(lead.ads_touch_id.channel, "api")
+
+    def test_lead_without_attribution_has_no_touch(self):
+        self._require_ads_attribution()
+        for attribution in (None, "gclid=1", {"channel": "whatsapp"}):
+            opportunity_id = "opp-none-%s" % type(attribution).__name__
+            status, body = self._post_with_contact(
+                self._attributed_payload(
+                    "qualified", attribution, opportunity_id=opportunity_id
+                )
+            )
+            self.assertEqual(status, 200)
+            lead = self.env["crm.lead"].browse(body["lead_id"])
+            self.assertFalse(lead.ads_touch_ids)
+
+    def test_existing_lead_gets_the_touch_once(self):
+        self._require_ads_attribution()
+        lead = self._lead(self.stage_qualified)
+        attribution = self._whatsapp_attribution(gclid=None, utm_source="linkedin")
+        status, _body = self._post(self._attributed_payload("proposal", attribution))
+        self.assertEqual(status, 200)
+        self.assertEqual(lead.ads_touch_count, 1)
+        status, _body = self._post(self._attributed_payload("won", attribution))
+        self.assertEqual(status, 200)
+        self.assertEqual(lead.ads_touch_count, 1)
+
+    def test_attribution_error_does_not_block_the_lead(self):
+        self._require_ads_attribution()
+        with patch.object(
+            type(self.env["crm.lead"]),
+            "_ads_add_touch",
+            side_effect=ValueError("broken"),
+        ):
+            status, body = self._post_with_contact(
+                self._attributed_payload("qualified", self._whatsapp_attribution())
+            )
+        self.assertEqual(status, 200)
+        lead = self.env["crm.lead"].browse(body["lead_id"])
+        self.assertTrue(lead.exists())
+        self.assertFalse(lead.ads_touch_ids)
