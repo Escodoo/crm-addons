@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 - TODAY, Marcel Savegnago <marcel.savegnago@escodoo.com.br>
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="crm_ads_touch_view_tree" model="ir.ui.view">
+        <field name="model">crm.ads.touch</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="clicked_at" />
+                <field name="lead_id" />
+                <field name="channel" />
+                <field name="platform" />
+                <field name="utm_campaign" />
+                <field name="utm_source" optional="show" />
+                <field name="utm_medium" optional="show" />
+                <field name="utm_term" optional="hide" />
+                <field name="utm_content" optional="hide" />
+                <field name="click_id_type" optional="hide" />
+                <field name="click_id" optional="hide" />
+                <field name="reference" optional="hide" />
+                <field
+                    name="company_id"
+                    groups="base.group_multi_company"
+                    optional="hide"
+                />
+            </tree>
+        </field>
+    </record>
+
+    <record id="crm_ads_touch_view_form" model="ir.ui.view">
+        <field name="model">crm.ads.touch</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group string="Click">
+                            <field name="lead_id" />
+                            <field name="channel" />
+                            <field name="clicked_at" />
+                            <field name="platform" />
+                            <field name="click_id_type" />
+                            <field name="click_id" />
+                            <field name="reference" />
+                        </group>
+                        <group string="Campaign">
+                            <field name="utm_campaign" />
+                            <field name="utm_source" />
+                            <field name="utm_medium" />
+                            <field name="utm_term" />
+                            <field name="utm_content" />
+                            <field name="landing_url" widget="url" />
+                            <field name="referrer" widget="url" />
+                            <field
+                                name="company_id"
+                                groups="base.group_multi_company"
+                            />
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="crm_ads_touch_view_pivot" model="ir.ui.view">
+        <field name="model">crm.ads.touch</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="utm_campaign" type="row" />
+                <field name="channel" type="col" />
+            </pivot>
+        </field>
+    </record>
+
+    <record id="crm_ads_touch_view_search" model="ir.ui.view">
+        <field name="model">crm.ads.touch</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="lead_id" />
+                <field name="utm_campaign" />
+                <field name="utm_source" />
+                <field name="click_id" />
+                <field name="reference" />
+                <filter
+                    string="Google Ads"
+                    name="google"
+                    domain="[('platform', '=', 'google')]"
+                />
+                <filter
+                    string="Meta Ads"
+                    name="meta"
+                    domain="[('platform', '=', 'meta')]"
+                />
+                <filter
+                    string="Without Click ID"
+                    name="no_click_id"
+                    domain="[('click_id', '=', False)]"
+                />
+                <separator />
+                <filter string="Clicked At" name="clicked_at" date="clicked_at" />
+                <group expand="0" string="Group By">
+                    <filter
+                        string="Platform"
+                        name="group_platform"
+                        context="{'group_by': 'platform'}"
+                    />
+                    <filter
+                        string="Channel"
+                        name="group_channel"
+                        context="{'group_by': 'channel'}"
+                    />
+                    <filter
+                        string="Campaign"
+                        name="group_campaign"
+                        context="{'group_by': 'utm_campaign'}"
+                    />
+                    <filter
+                        string="Month"
+                        name="group_month"
+                        context="{'group_by': 'clicked_at:month'}"
+                    />
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="crm_ads_touch_action" model="ir.actions.act_window">
+        <field name="name">Ad Touches</field>
+        <field name="res_model">crm.ads.touch</field>
+        <field name="view_mode">tree,pivot,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No ad touches yet</p>
+            <p>
+                A touch is recorded when a lead comes from a visitor who landed
+                on the website from an ad, or when an integration sends the ad
+                click of a lead.
+            </p>
+        </field>
+    </record>
+
+    <menuitem
+        id="crm_ads_touch_menu"
+        name="Ad Touches"
+        parent="crm.crm_menu_report"
+        action="crm_ads_touch_action"
+        sequence="50"
+    />
+</odoo>
