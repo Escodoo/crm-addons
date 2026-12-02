@@ -6,7 +6,7 @@ import re
 
 from markupsafe import Markup, escape
 
-from odoo import _, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 from odoo.addons.queue_job.exception import RetryableJobError
@@ -378,7 +378,31 @@ class CrmLead(models.Model):
         }
         if new_stage == "won":
             vals["probability"] = 100
-        return self.with_context(vbsell_skip_push=True).create(vals)
+        lead = self.with_context(vbsell_skip_push=True).create(vals)
+        # The Google event may already be in the calendar. The event hook
+        # covers the opposite order, when the meeting arrives later.
+        lead._vbsell_link_google_meetings()
+        return lead
+
+    def _vbsell_link_google_meetings(self):
+        """Attach Google meetings that already exist for these opportunities."""
+        events = self.env["calendar.event"]._vbsell_events_for_leads(self)
+        events._vbsell_link_opportunities()
+
+    @api.model
+    def _vbsell_open_opportunity_domain(self):
+        """Opportunities that may receive a synced meeting.
+
+        Lost opportunities are archived with probability 0. An active
+        opportunity whose score is still 0 stays out of this domain too:
+        probability 0 is the lost flag even while the record is active.
+        """
+        return [
+            ("type", "=", "opportunity"),
+            ("vbsell_opportunity_id", "!=", False),
+            ("active", "=", True),
+            ("probability", "!=", 0),
+        ]
 
     def _vbsell_apply_stage(self, lead, company, new_stage):
         lead = lead.with_context(vbsell_skip_push=True)
