@@ -3,13 +3,16 @@
 
 import hmac
 import json
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
+from datetime import timedelta
 from hashlib import sha256
 from unittest.mock import patch
+from uuid import uuid4
 
 import requests
 from werkzeug.wrappers import Response
 
+from odoo import fields
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase
 
@@ -951,3 +954,174 @@ class TestCrmVbsell(TransactionCase):
         self.assertFalse(lead.partner_id.parent_id)
         self.assertFalse(lead.partner_id.is_company)
         self.assertEqual(lead.partner_id.vat, cpf)
+
+    def _partner(self, name="Ada Lovelace", email="ada-meet@example.com"):
+        return self.env["res.partner"].create(
+            {"name": name, "email": email, "company_id": self.company.id}
+        )
+
+    def _vbsell_lead(self, partner, opportunity_id):
+        lead = self._lead(self.stage_qualified, opportunity_id=opportunity_id)
+        lead.with_context(vbsell_skip_push=True).write(
+            {"partner_id": partner.id, "email_from": partner.email}
+        )
+        return lead
+
+    def _meeting(
+        self, partner, start=None, google=True, opportunity=None, name="Discovery"
+    ):
+        start = start or fields.Datetime.now() + timedelta(days=1)
+        vals = {
+            "name": name,
+            "start": start,
+            "stop": start + timedelta(hours=1),
+        }
+        if partner:
+            vals["partner_ids"] = [(6, 0, partner.ids)]
+        if opportunity:
+            vals["opportunity_id"] = opportunity.id
+        event_fields = self.env["calendar.event"]._fields
+        if "need_sync" in event_fields:
+            # Do not call Google while the test creates the synced event.
+            vals["need_sync"] = False
+        if google and "google_id" in event_fields:
+            vals["google_id"] = uuid4().hex
+        return (
+            self.env["calendar.event"]
+            .with_context(dont_notify=True, no_mail_to_attendees=True)
+            .create(vals)
+        )
+
+    @contextmanager
+    def _as_google_events(self):
+        """Treat the meeting as a Google event when that module is absent.
+
+        The production check still requires ``google_id``. This only stands
+        in for the field so the match itself can be tested.
+        """
+        event_model = type(self.env["calendar.event"])
+        patches = []
+        if "google_id" not in self.env["calendar.event"]._fields:
+
+            def _google(_record):
+                return True
+
+            patches.append(
+                patch.object(event_model, "_vbsell_is_google_event", _google)
+            )
+        for name in ("_google_patch", "_google_insert"):
+            if hasattr(event_model, name):
+                patches.append(
+                    patch.object(event_model, name, lambda *args, **kwargs: None)
+                )
+        with ExitStack() as stack:
+            for item in patches:
+                stack.enter_context(item)
+            yield
+
+    @contextmanager
+    def _scored_vbsell_lead(self):
+        """Give a webhook-created lead a non-zero probability.
+
+        A database without scoring history stores probability 0, and that
+        value is the lost flag. The meeting must attach to an open lead.
+        """
+        lead_model = type(self.env["crm.lead"])
+        original = lead_model.create
+
+        def create(self, vals_list):
+            # create() accepts one dict or a list. Mutate the dict in place.
+            values = vals_list if isinstance(vals_list, list) else [vals_list]
+            for vals in values:
+                if vals.get("vbsell_opportunity_id") and "probability" not in vals:
+                    vals["probability"] = 10
+            return original(self, vals_list)
+
+        with patch.object(lead_model, "create", create):
+            yield
+
+    def test_google_meeting_links_to_the_open_opportunity(self):
+        partner = self._partner()
+        lead = self._vbsell_lead(partner, "opp-meet")
+        with self._as_google_events():
+            event = self._meeting(partner)
+        self.assertEqual(event.opportunity_id, lead)
+        self.assertEqual(lead.calendar_event_count, 1)
+        notes = " ".join(body or "" for body in lead.message_ids.mapped("body"))
+        self.assertIn("Discovery", notes)
+
+    def test_lead_created_after_the_meeting_links_it(self):
+        partner = self._partner(email="ada-later@example.com")
+        with self._as_google_events(), self._scored_vbsell_lead():
+            event = self._meeting(partner, name="Later")
+            self.assertFalse(event.opportunity_id)
+            with patch(
+                "odoo.addons.crm_vbsell.models.vbsell_api.requests.get",
+                return_value=self._contact_response(
+                    email=partner.email, vat=None, name=partner.name
+                ),
+            ):
+                lead = self.env["crm.lead"]._vbsell_create_lead(
+                    self.company,
+                    {"contactId": "c-later"},
+                    "qualified",
+                    "opp-later",
+                )
+        self.assertEqual(event.opportunity_id, lead)
+        self.assertEqual(lead.partner_id, partner)
+
+    def test_meeting_created_after_the_lead_links_it(self):
+        partner = self._partner(email="ada-after@example.com")
+        lead = self._vbsell_lead(partner, "opp-after")
+        with self._as_google_events():
+            event = self._meeting(partner, name="After")
+        self.assertEqual(event.opportunity_id, lead)
+
+    def test_two_open_opportunities_do_not_take_the_meeting(self):
+        partner = self._partner(email="ada-two@example.com")
+        self._vbsell_lead(partner, "opp-two-a")
+        self._vbsell_lead(partner, "opp-two-b")
+        with self._as_google_events():
+            event = self._meeting(partner)
+        self.assertFalse(event.opportunity_id)
+
+    def test_meeting_without_google_id_stays_unlinked(self):
+        partner = self._partner(email="ada-plain@example.com")
+        self._vbsell_lead(partner, "opp-plain-meet")
+        event = self._meeting(partner, google=False)
+        if "google_id" in event._fields:
+            self.assertFalse(event.google_id)
+        self.assertFalse(event.opportunity_id)
+
+    def test_existing_opportunity_on_the_meeting_is_kept(self):
+        partner = self._partner(email="ada-kept@example.com")
+        self._vbsell_lead(partner, "opp-kept-target")
+        other = self._lead(self.stage_qualified, opportunity_id="opp-kept-other")
+        with self._as_google_events():
+            event = self._meeting(partner, opportunity=other)
+        self.assertEqual(event.opportunity_id, other)
+
+    def test_meeting_older_than_the_window_stays_unlinked(self):
+        partner = self._partner(email="ada-old@example.com")
+        self._vbsell_lead(partner, "opp-old-meet")
+        start = fields.Datetime.now() - timedelta(days=8)
+        with self._as_google_events():
+            event = self._meeting(partner, start=start)
+        self.assertFalse(event.opportunity_id)
+
+    def test_meeting_links_by_attendee_email(self):
+        customer = self._partner(name="Ada", email="ada-mail@example.com")
+        attendee = self._partner(name="Calendar Ada", email="ada-mail@example.com")
+        lead = self._vbsell_lead(customer, "opp-email-meet")
+        with self._as_google_events():
+            event = self._meeting(attendee)
+        self.assertEqual(event.opportunity_id, lead)
+
+    def test_meeting_links_when_the_partner_is_added(self):
+        partner = self._partner(email="ada-write@example.com")
+        lead = self._vbsell_lead(partner, "opp-write")
+        with self._as_google_events():
+            event = self._meeting(self.env["res.partner"])
+            self.assertFalse(event.opportunity_id)
+            event.write({"partner_ids": [(6, 0, partner.ids)]})
+        self.assertEqual(event.opportunity_id, lead)
