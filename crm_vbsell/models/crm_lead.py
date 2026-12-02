@@ -15,6 +15,10 @@ from ..const import VBSELL_KNOWN_STAGES, VBSELL_STAGE_ORDER
 
 _logger = logging.getLogger(__name__)
 
+# Channels of a VBSell attribution that crm_ads_attribution knows. Anything
+# else is recorded as an API touch.
+VBSELL_AD_TOUCH_CHANNELS = {"whatsapp", "webchat"}
+
 
 class CrmLead(models.Model):
     _inherit = "crm.lead"
@@ -171,6 +175,10 @@ class CrmLead(models.Model):
             )
         else:
             self._vbsell_apply_stage(lead, company, new_stage)
+            # A lead created before VBSell sent attribution, or before this
+            # module, still gets the ad click on its next stage change.
+            if "ads_touch_ids" in lead._fields and not lead.ads_touch_ids:
+                lead._vbsell_record_ad_touch(opportunity)
         return {"status": "ok", "lead_id": lead.id}
 
     def _vbsell_reaches_minimum(self, new_stage, minimum):
@@ -379,10 +387,33 @@ class CrmLead(models.Model):
         if new_stage == "won":
             vals["probability"] = 100
         lead = self.with_context(vbsell_skip_push=True).create(vals)
+        lead._vbsell_record_ad_touch(opportunity)
         # The Google event may already be in the calendar. The event hook
         # covers the opposite order, when the meeting arrives later.
         lead._vbsell_link_google_meetings()
         return lead
+
+    def _vbsell_record_ad_touch(self, opportunity):
+        """Record the ad click VBSell tied to the opportunity.
+
+        VBSell sends it as ``opportunity.attribution``, in the payload format
+        of ``crm_ads_attribution``. Nothing happens when that module is not
+        installed, and a bad payload never blocks the lead.
+        """
+        self.ensure_one()
+        attribution = opportunity.get("attribution")
+        if not isinstance(attribution, dict) or "ads_touch_ids" not in self._fields:
+            return
+        channel = attribution.get("channel")
+        if channel not in VBSELL_AD_TOUCH_CHANNELS:
+            channel = "api"
+        try:
+            with self.env.cr.savepoint():
+                self.with_context(vbsell_skip_push=True)._ads_add_touch(
+                    attribution, channel=channel
+                )
+        except Exception:
+            _logger.exception("VBSell ad attribution failed for lead %s", self.id)
 
     def _vbsell_link_google_meetings(self):
         """Attach Google meetings that already exist for these opportunities."""
