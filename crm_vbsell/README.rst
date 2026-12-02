@@ -70,6 +70,13 @@ the stage in Odoo enqueues one job per lead. When the job runs, it sends
 the stage that is current at that moment, including won and lost. A
 stage without a VBSell value is not sent.
 
+A Google Calendar meeting is linked to the opportunity when Odoo syncs
+it and the attendee is that customer, or the attendee email is the
+opportunity email. The customer must have one open VBSell opportunity.
+The meeting has to come from Google and start within the last seven days
+or in the future. A meeting that already points at another opportunity
+is left as it is.
+
 Bug Tracker
 ===========
 
