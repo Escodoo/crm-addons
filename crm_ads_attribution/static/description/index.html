@@ -399,7 +399,11 @@ attributed to the latest one that has a click id.</p>
 <h1><a class="toc-backref" href="#toc-entry-1">Configuration</a></h1>
 <p>The cookie <tt class="docutils literal">odoo_ads_attribution</tt> is an optional cookie. When the
 website cookie bar is enabled, it is stored only after the visitor
-accepts optional cookies.</p>
+accepts optional cookies. Until the visitor chooses, the landing waits
+in the Odoo session: a form sent in the meantime still gets the touch,
+and the landing moves to the cookie on the first page after the visitor
+accepts. When the visitor accepts essential cookies only, the landing is
+dropped.</p>
 <p>Turn on auto-tagging in Google Ads so the ad links carry <tt class="docutils literal">gclid</tt>. For
 other networks, add the <tt class="docutils literal">utm_*</tt> parameters to the ad links.</p>
 <p>Other scripts on the website can read the cookie: its value is base64url
