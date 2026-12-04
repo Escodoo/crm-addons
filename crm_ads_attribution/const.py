@@ -29,5 +29,9 @@ CHANNELS = [
 COOKIE_NAME = "odoo_ads_attribution"
 # Google Ads accepts offline conversions up to 90 days after the click.
 COOKIE_MAX_AGE = 90 * 24 * 3600
+# Until the visitor accepts optional cookies, Odoo deletes the cookie above, so
+# the landing waits in the server session under this key and moves to the
+# cookie once they accept.
+SESSION_KEY = "ads_attribution_landing"
 MAX_VALUE_LENGTH = 512
 MAX_URL_LENGTH = 1024

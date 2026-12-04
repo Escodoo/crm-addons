@@ -4,7 +4,7 @@
 {
     "name": "CRM Ads Attribution",
     "summary": "Record the ad click behind each lead for offline conversions",
-    "version": "16.0.1.0.0",
+    "version": "16.0.1.0.1",
     "license": "AGPL-3",
     "author": "Escodoo",
     "website": "https://github.com/Escodoo/crm-addons",
