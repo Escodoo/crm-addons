@@ -164,3 +164,61 @@ class TestAdsWebsite(HttpCase):
         )
         self.assertTrue(lead)
         self.assertFalse(lead.ads_touch_ids)
+
+
+@tagged("post_install", "-at_install")
+class TestAdsWebsiteConsent(HttpCase):
+    """The website shows the cookie bar, so the ad cookie needs consent."""
+
+    def setUp(self):
+        super().setUp()
+        for website in self.env["website"].search([]):
+            website.cookies_bar = True
+
+    def _choose_cookies(self, optional):
+        # Odoo's cookie bar writes this JSON as is, without encoding.
+        self.opener.cookies.set(
+            "website_cookies_bar",
+            '{"required": true, "optional": %s}' % ("true" if optional else "false"),
+        )
+
+    def _submit_form(self, email):
+        response = self.url_open(
+            "/website/form/crm.lead",
+            data={"contact_name": "Ad Visitor", "email_from": email, "name": "ERP"},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        lead = self.env["crm.lead"].search([("email_from", "=", email)], limit=1)
+        self.assertTrue(lead)
+        return lead
+
+    def test_form_before_choice_uses_session_landing(self):
+        self.url_open("/?gclid=pending-1")
+        self.assertFalse(self.opener.cookies.get(COOKIE_NAME))
+        lead = self._submit_form("pending.visitor@example.com")
+        self.assertEqual(lead.ads_click_id, "pending-1")
+        self.assertEqual(lead.ads_touch_id.channel, "website_form")
+
+    def test_accepting_moves_landing_to_cookie(self):
+        self.url_open("/?gclid=pending-2&utm_campaign=erp")
+        self._choose_cookies(optional=True)
+        self.url_open("/")
+        payload = decode_payload(self.opener.cookies.get(COOKIE_NAME))
+        self.assertEqual(payload["gclid"], "pending-2")
+        self.assertEqual(payload["utm_campaign"], "erp")
+        lead = self._submit_form("accepted.visitor@example.com")
+        self.assertEqual(lead.ads_click_id, "pending-2")
+
+    def test_landing_after_accepting_sets_cookie(self):
+        self._choose_cookies(optional=True)
+        self.url_open("/?gclid=accepted-3")
+        payload = decode_payload(self.opener.cookies.get(COOKIE_NAME))
+        self.assertEqual(payload["gclid"], "accepted-3")
+
+    def test_refusing_drops_landing(self):
+        self.url_open("/?gclid=pending-4")
+        self._choose_cookies(optional=False)
+        self.url_open("/?gclid=refused-4")
+        self.assertFalse(self.opener.cookies.get(COOKIE_NAME))
+        lead = self._submit_form("refused.visitor@example.com")
+        self.assertFalse(lead.ads_touch_ids)

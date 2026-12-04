@@ -21,6 +21,12 @@ class WebsiteFormAdsAttribution(WebsiteForm):
     def _ads_attach_landing(self, request, lead_id):
         payload = decode_payload(request.httprequest.cookies.get(COOKIE_NAME))
         if not payload:
+            # Sent before the visitor chose on the cookie bar: the landing is
+            # still in the session.
+            ir_http = request.env["ir.http"]
+            if ir_http._ads_cookie_consent() is None:
+                payload = ir_http._ads_pending_landing()
+        if not payload:
             return
         lead = request.env["crm.lead"].sudo().browse(lead_id).exists()
         if not lead:
