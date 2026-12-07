@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 - TODAY, Marcel Savegnago <marcel.savegnago@escodoo.com.br>
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="crm_ads_google_account_rule_company" model="ir.rule">
+        <field name="name">Google Ads accounts: allowed companies</field>
+        <field name="model_id" ref="model_crm_ads_google_account" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="crm_ads_conversion_action_rule_company" model="ir.rule">
+        <field name="name">Google Ads conversion actions: allowed companies</field>
+        <field name="model_id" ref="model_crm_ads_conversion_action" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="crm_ads_conversion_rule_company" model="ir.rule">
+        <field name="name">Google Ads conversions: allowed companies</field>
+        <field name="model_id" ref="model_crm_ads_conversion" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

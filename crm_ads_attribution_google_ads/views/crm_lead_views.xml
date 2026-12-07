@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 - TODAY, Marcel Savegnago <marcel.savegnago@escodoo.com.br>
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="crm_lead_view_form" model="ir.ui.view">
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm_ads_attribution.crm_lead_view_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='ads_touch_ids']" position="after">
+                <field
+                    name="ads_conversion_ids"
+                    readonly="1"
+                    attrs="{'invisible': [('ads_conversion_ids', '=', [])]}"
+                >
+                    <tree
+                        decoration-success="state == 'done'"
+                        decoration-danger="state == 'error'"
+                        decoration-muted="state == 'skipped'"
+                    >
+                        <field name="event_time" />
+                        <field name="action_id" />
+                        <field name="value" />
+                        <field name="currency_id" invisible="1" />
+                        <field name="state" />
+                        <field name="message" />
+                    </tree>
+                </field>
+            </xpath>
+        </field>
+    </record>
+</odoo>
