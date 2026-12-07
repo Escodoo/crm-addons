@@ -1,0 +1,6 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_crm_ads_google_account_manager,crm.ads.google.account manager,model_crm_ads_google_account,sales_team.group_sale_manager,1,1,1,1
+access_crm_ads_conversion_action_salesman,crm.ads.conversion.action salesman,model_crm_ads_conversion_action,sales_team.group_sale_salesman,1,0,0,0
+access_crm_ads_conversion_action_manager,crm.ads.conversion.action manager,model_crm_ads_conversion_action,sales_team.group_sale_manager,1,1,1,1
+access_crm_ads_conversion_salesman,crm.ads.conversion salesman,model_crm_ads_conversion,sales_team.group_sale_salesman,1,0,0,0
+access_crm_ads_conversion_manager,crm.ads.conversion manager,model_crm_ads_conversion,sales_team.group_sale_manager,1,1,0,1
