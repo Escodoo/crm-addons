@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 import requests
 
 from odoo import fields
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase
 
 REQUESTS = (
@@ -17,8 +17,31 @@ REQUESTS = (
 
 def fake_response(status, body):
     response = MagicMock(status_code=status, text=str(body))
-    response.json.return_value = body
+    if isinstance(body, Exception):
+        response.json.side_effect = body
+    else:
+        response.json.return_value = body
     return response
+
+
+def mock_google(token=None, api=None):
+    """Patch requests: ``token`` answers the OAuth call, ``api`` Data Manager.
+
+    Each may be a response or an exception to raise.
+    """
+    patcher = patch(REQUESTS)
+    mocked = patcher.start()
+    mocked.RequestException = requests.RequestException
+    for attr, answer, default in (
+        ("post", token, fake_response(200, {"access_token": "token"})),
+        ("request", api, fake_response(200, {"requestId": "req-1"})),
+    ):
+        answer = default if answer is None else answer
+        if isinstance(answer, Exception):
+            getattr(mocked, attr).side_effect = answer
+        else:
+            getattr(mocked, attr).return_value = answer
+    return patcher, mocked
 
 
 class TestGoogleAdsConversions(TransactionCase):
@@ -230,3 +253,150 @@ class TestGoogleAdsConversions(TransactionCase):
         conversion.action_retry()
         self.assertEqual(conversion.state, "pending")
         self.assertFalse(conversion.message)
+
+    # Coverage of the less common paths
+
+    def _queued(self, click="click-x"):
+        lead = self._lead({"gclid": click})
+        lead.stage_id = self.stage_qualified
+        return lead.ads_conversion_ids
+
+    def _run(self, method, records, token=None, api=None):
+        patcher, mocked = mock_google(token, api)
+        try:
+            result = getattr(records, method)()
+        finally:
+            patcher.stop()
+        return result, mocked
+
+    def test_destination_with_manager_account(self):
+        self.account.login_customer_id = "111-222-3333"
+        destination = self.account._ads_destination("42")
+        self.assertEqual(
+            destination["loginAccount"],
+            {"accountType": "GOOGLE_ADS", "accountId": "1112223333"},
+        )
+
+    def test_missing_credentials_reject_the_conversion(self):
+        conversion = self._queued("click-13")
+        self.account.refresh_token = False
+        self._run("_ads_upload", conversion)
+        self.assertEqual(conversion.state, "error")
+        self.assertIn("no OAuth credentials", conversion.message)
+
+    def test_refused_credentials_reject_the_conversion(self):
+        conversion = self._queued("click-14")
+        token = fake_response(
+            400, {"error": "invalid_grant", "error_description": "Token revoked"}
+        )
+        self._run("_ads_upload", conversion, token=token)
+        self.assertEqual(conversion.state, "error")
+        self.assertIn("Token revoked", conversion.message)
+
+    def test_network_errors_keep_the_conversion_to_send(self):
+        conversion = self._queued("click-15")
+        self._run("_ads_upload", conversion, token=requests.ConnectionError("down"))
+        self.assertEqual(conversion.state, "pending")
+        self._run("_ads_upload", conversion, api=requests.Timeout("slow"))
+        self.assertEqual(conversion.state, "pending")
+        self.assertIn("slow", conversion.message)
+
+    def test_error_body_that_is_not_json(self):
+        conversion = self._queued("click-16")
+        response = fake_response(400, ValueError("not json"))
+        response.text = "<html>Bad request</html>"
+        self._run("_ads_upload", conversion, api=response)
+        self.assertIn("Bad request", conversion.message)
+
+    def test_test_connection_validates_only(self):
+        result, mocked = self._run("action_test_connection", self.account)
+        payload = mocked.request.call_args.kwargs["json"]
+        self.assertTrue(payload["validateOnly"])
+        self.assertEqual(len(payload["destinations"]), 1)
+        self.assertEqual(result["params"]["type"], "success")
+
+    def test_test_connection_needs_an_action(self):
+        account = self.account.copy({"name": "Empty"})
+        with self.assertRaises(UserError):
+            account.action_test_connection()
+
+    def test_value_sources(self):
+        self.action.value_source = "none"
+        event = self._queued("click-17")._ads_event()
+        self.assertNotIn("conversionValue", event)
+        self.action.write({"value_source": "fixed", "fixed_value": 80.0})
+        lead = self._lead({"gclid": "click-18"})
+        value, currency = self.action._ads_value(lead)
+        self.assertEqual((value, currency), (80.0, self.action.currency_id))
+
+    def test_status_read_failure_keeps_the_conversion_sent(self):
+        conversion = self._queued("click-19")
+        self._send(conversion)
+        self._run("_ads_check_status", conversion, api=fake_response(500, {}))
+        self.assertEqual(conversion.state, "sent")
+
+    def test_failed_request_without_indices(self):
+        conversion = self._queued("click-20")
+        self._send(conversion)
+        conversion._ads_apply_status(
+            {
+                "requestStatusPerDestination": [
+                    {
+                        "requestStatus": "FAILED",
+                        "errorInfo": {
+                            "errorCounts": [
+                                {"reason": "PROCESSING_ERROR_REASON_EXPIRED_CLICK"}
+                            ]
+                        },
+                    }
+                ]
+            }
+        )
+        self.assertEqual(conversion.state, "error")
+        self.assertIn("conversion window", conversion.message)
+
+    def test_cron_sends_and_reads_the_status(self):
+        conversion = self._queued("click-21")
+        self._run("_cron_send", self.env["crm.ads.conversion"])
+        self.assertEqual(conversion.state, "sent")
+        success = fake_response(
+            200, {"requestStatusPerDestination": [{"requestStatus": "SUCCESS"}]}
+        )
+        self._run("_cron_send", self.env["crm.ads.conversion"], api=success)
+        self.assertEqual(conversion.state, "done")
+
+    def test_manual_buttons(self):
+        conversion = self._queued("click-22")
+        self._run("action_send", conversion)
+        self.assertEqual(conversion.state, "sent")
+        with self.assertRaises(UserError):
+            conversion.action_send()
+        success = fake_response(
+            200, {"requestStatusPerDestination": [{"requestStatus": "SUCCESS"}]}
+        )
+        self._run("action_check_status", conversion, api=success)
+        self.assertEqual(conversion.state, "done")
+
+    def test_action_checks_and_counts(self):
+        with self.assertRaises(ValidationError):
+            self.action.conversion_action_id = "AW-123"
+        self._queued("click-23")
+        self.assertEqual(self.action.conversion_count, 1)
+        window = self.action.action_view_conversions()
+        self.assertEqual(window["domain"], [("action_id", "=", self.action.id)])
+
+    def test_queue_matches_stage_and_company(self):
+        self.env["crm.lead"]._ads_queue_conversions()
+        other_stage = self.action.copy(
+            {"name": "New lead", "stage_id": self.stage_new.id}
+        )
+        waiting = self._lead({"gclid": "click-24"})
+        qualified = self._lead({"gclid": "click-25"}, stage=self.stage_qualified)
+        (waiting | qualified)._ads_queue_conversions()
+        self.assertEqual(waiting.ads_conversion_ids.action_id, other_stage)
+        self.assertEqual(qualified.ads_conversion_ids.action_id, self.action)
+        company = self.env["res.company"].create({"name": "Other Ads Company"})
+        foreign = self._lead({"gclid": "click-26"})
+        foreign.write({"company_id": company.id, "team_id": False, "user_id": False})
+        foreign.stage_id = self.stage_qualified
+        self.assertNotIn(self.action, foreign.ads_conversion_ids.action_id)
