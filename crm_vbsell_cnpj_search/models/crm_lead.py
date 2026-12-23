@@ -75,7 +75,7 @@ class CrmLead(models.Model):
         commands = values.pop("child_ids", None) or []
         partners = self.env["res.partner"]
         for command in commands:
-            if not isinstance(command, (list, tuple)) or len(command) < 3:
+            if not isinstance(command, list | tuple) or len(command) < 3:
                 continue
             if command[0] != Command.SET:
                 continue
@@ -129,7 +129,7 @@ class CrmLead(models.Model):
     def _vbsell_cnpj_many2many(self, value):
         if not isinstance(value, list) or not value:
             return None
-        if isinstance(value[0], (list, tuple)):
+        if isinstance(value[0], list | tuple):
             return value
         ids = [item for item in value if isinstance(item, int)]
         if not ids:

@@ -147,23 +147,33 @@ class TestVbsellCnpjSearch(TransactionCase):
     def test_cnpj_service_call_uses_the_configured_provider(self):
         webservice = self.env["l10n_br_cnpj_search.webservice.abstract"]
         shareholder = self.env["res.partner"].create({"name": "Shareholder"})
-        with patch.object(
-            type(webservice), "get_api_url", return_value="https://example.test/cnpj"
-        ), patch.object(
-            type(webservice), "get_headers", return_value={"Accept": "application/json"}
-        ), patch.object(
-            type(webservice), "validate", return_value={"nome": "Analytical"}
-        ), patch.object(
-            type(webservice),
-            "import_data",
-            return_value={
-                "legal_name": "Analytical Engines Ltda",
-                "child_ids": [Command.set([shareholder.id])],
-                "cnpj_cpf": "00000000000191",
-            },
-        ), patch(
-            "odoo.addons.crm_vbsell_cnpj_search.models.crm_lead.requests.get"
-        ) as get:
+        with (
+            patch.object(
+                type(webservice),
+                "get_api_url",
+                return_value="https://example.test/cnpj",
+            ),
+            patch.object(
+                type(webservice),
+                "get_headers",
+                return_value={"Accept": "application/json"},
+            ),
+            patch.object(
+                type(webservice), "validate", return_value={"nome": "Analytical"}
+            ),
+            patch.object(
+                type(webservice),
+                "import_data",
+                return_value={
+                    "legal_name": "Analytical Engines Ltda",
+                    "child_ids": [Command.set([shareholder.id])],
+                    "cnpj_cpf": "00000000000191",
+                },
+            ),
+            patch(
+                "odoo.addons.crm_vbsell_cnpj_search.models.crm_lead.requests.get"
+            ) as get,
+        ):
             values, partners = self.lead_model._vbsell_cnpj_values("00000000000191")
         get.assert_called_once_with(
             "https://example.test/cnpj",
@@ -177,9 +187,12 @@ class TestVbsellCnpjSearch(TransactionCase):
 
     def test_missing_provider_url_skips_the_request(self):
         webservice = self.env["l10n_br_cnpj_search.webservice.abstract"]
-        with patch.object(type(webservice), "get_api_url", return_value=False), patch(
-            "odoo.addons.crm_vbsell_cnpj_search.models.crm_lead.requests.get"
-        ) as get:
+        with (
+            patch.object(type(webservice), "get_api_url", return_value=False),
+            patch(
+                "odoo.addons.crm_vbsell_cnpj_search.models.crm_lead.requests.get"
+            ) as get,
+        ):
             values, partners = self.lead_model._vbsell_cnpj_values("00000000000191")
         get.assert_not_called()
         self.assertEqual(values, {})
