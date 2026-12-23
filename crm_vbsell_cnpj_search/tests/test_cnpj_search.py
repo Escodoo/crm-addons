@@ -102,14 +102,20 @@ class TestVbsellCnpjSearch(TransactionCase):
 
     def test_lookup_error_still_creates_the_contact(self):
         self.company.vbsell_cnpj_search = True
-        with patch.object(
-            type(self.lead_model),
-            "_vbsell_cnpj_values",
-            side_effect=requests.RequestException("down"),
+        with (
+            patch.object(
+                type(self.lead_model),
+                "_vbsell_cnpj_values",
+                side_effect=requests.RequestException("down"),
+            ),
+            self.assertLogs(
+                "odoo.addons.crm_vbsell_cnpj_search.models.crm_lead", level="ERROR"
+            ) as logs,
         ):
             person = self.lead_model._vbsell_company_and_contact(
                 self.company, self._contact()
             )
+        self.assertIn("VBSell CNPJ lookup failed", " ".join(logs.output))
         self.assertTrue(person.parent_id.is_company)
         self.assertEqual(person.parent_id.name, "Chat Name")
         self.assertFalse(person.parent_id.legal_name)
