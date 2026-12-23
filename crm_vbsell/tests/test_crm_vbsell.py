@@ -306,14 +306,20 @@ class TestCrmVbsell(CrmVbsellCase):
         self.assertEqual(len(self._jobs(lead)), 1)
         # assertRaises rolls the savepoint back, which would drop the note.
         caught = None
-        with patch(
-            "odoo.addons.crm_vbsell.models.vbsell_api.requests.patch",
-            return_value=_ApiResponse(500, {}),
+        with (
+            patch(
+                "odoo.addons.crm_vbsell.models.vbsell_api.requests.patch",
+                return_value=_ApiResponse(500, {}),
+            ),
+            self.assertLogs(
+                "odoo.addons.crm_vbsell.models.crm_lead", level="ERROR"
+            ) as logs,
         ):
             try:
                 lead._vbsell_push_stage()
             except RetryableJobError as error:
                 caught = error
+        self.assertIn("VBSell stage sync failed", " ".join(logs.output))
         self.assertIsNotNone(caught)
         self.assertIn(
             "VBSell stage sync failed",
@@ -326,14 +332,20 @@ class TestCrmVbsell(CrmVbsellCase):
         job = self._jobs(lead)
         self.assertEqual(len(job), 1)
         caught = None
-        with patch(
-            "odoo.addons.crm_vbsell.models.vbsell_api.requests.patch",
-            return_value=_ApiResponse(500, {}),
+        with (
+            patch(
+                "odoo.addons.crm_vbsell.models.vbsell_api.requests.patch",
+                return_value=_ApiResponse(500, {}),
+            ),
+            self.assertLogs(
+                "odoo.addons.crm_vbsell.models.crm_lead", level="ERROR"
+            ) as logs,
         ):
             try:
                 lead.with_context(job_uuid=job.uuid)._vbsell_push_stage()
             except RetryableJobError as error:
                 caught = error
+        self.assertIn("VBSell stage sync failed", " ".join(logs.output))
         self.assertIsNotNone(caught)
         self.assertNotIn(
             "VBSell stage sync failed",
@@ -419,11 +431,17 @@ class TestCrmVbsell(CrmVbsellCase):
         self.assertEqual(body["error"], "Company not found")
 
     def test_unexpected_webhook_error_returns_500(self):
-        with patch(
-            "odoo.addons.crm_vbsell.models.crm_lead.CrmLead._vbsell_apply_webhook",
-            side_effect=RuntimeError("boom"),
+        with (
+            patch(
+                "odoo.addons.crm_vbsell.models.crm_lead.CrmLead._vbsell_apply_webhook",
+                side_effect=RuntimeError("boom"),
+            ),
+            self.assertLogs(
+                "odoo.addons.crm_vbsell.controllers.webhook", level="ERROR"
+            ) as logs,
         ):
             status, body = self._post(self._payload("qualified"))
+        self.assertIn("VBSell webhook failed", " ".join(logs.output))
         self.assertEqual(status, 500)
         self.assertEqual(body["error"], "Webhook processing failed")
 
@@ -684,9 +702,14 @@ class TestCrmVbsell(CrmVbsellCase):
             lead.with_context(job_uuid=job.uuid)._vbsell_push_is_last_attempt()
         )
         job.write({"max_retries": 5, "retry": 4})
-        with patch(
-            "odoo.addons.crm_vbsell.models.vbsell_api.requests.patch",
-            return_value=_ApiResponse(500, {}),
+        with (
+            patch(
+                "odoo.addons.crm_vbsell.models.vbsell_api.requests.patch",
+                return_value=_ApiResponse(500, {}),
+            ),
+            self.assertLogs(
+                "odoo.addons.crm_vbsell.models.crm_lead", level="ERROR"
+            ) as logs,
         ):
             try:
                 lead.with_context(job_uuid=job.uuid)._vbsell_push_stage()
@@ -694,6 +717,7 @@ class TestCrmVbsell(CrmVbsellCase):
                 caught = error
             else:
                 caught = None
+        self.assertIn("VBSell stage sync failed", " ".join(logs.output))
         self.assertIsNotNone(caught)
         self.assertIn(
             "VBSell stage sync failed",
@@ -1237,14 +1261,20 @@ class TestCrmVbsellAdsAttribution(CrmVbsellCase):
 
     def test_attribution_error_does_not_block_the_lead(self):
         self._require_ads_attribution()
-        with patch.object(
-            type(self.env["crm.lead"]),
-            "_ads_add_touch",
-            side_effect=ValueError("broken"),
+        with (
+            patch.object(
+                type(self.env["crm.lead"]),
+                "_ads_add_touch",
+                side_effect=ValueError("broken"),
+            ),
+            self.assertLogs(
+                "odoo.addons.crm_vbsell.models.crm_lead", level="ERROR"
+            ) as logs,
         ):
             status, body = self._post_with_contact(
                 self._attributed_payload("qualified", self._whatsapp_attribution())
             )
+        self.assertIn("VBSell ad attribution failed", " ".join(logs.output))
         self.assertEqual(status, 200)
         lead = self.env["crm.lead"].browse(body["lead_id"])
         self.assertTrue(lead.exists())
