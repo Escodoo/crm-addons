@@ -13,6 +13,9 @@ from odoo.tests.common import TransactionCase
 REQUESTS = (
     "odoo.addons.crm_ads_attribution_google_ads.models.crm_ads_google_account.requests"
 )
+CONVERSION_LOGGER = (
+    "odoo.addons.crm_ads_attribution_google_ads.models.crm_ads_conversion"
+)
 
 
 def fake_response(status, body):
@@ -195,7 +198,9 @@ class TestGoogleAdsConversions(TransactionCase):
     def test_temporary_failure_keeps_the_conversion_to_send(self):
         lead = self._lead({"gclid": "click-8"})
         lead.stage_id = self.stage_qualified
-        self._send(lead.ads_conversion_ids, ingest_response=fake_response(503, {}))
+        with self.assertLogs(CONVERSION_LOGGER, level="WARNING") as logs:
+            self._send(lead.ads_conversion_ids, ingest_response=fake_response(503, {}))
+        self.assertIn("Google Ads upload will be retried", " ".join(logs.output))
         self.assertEqual(lead.ads_conversion_ids.state, "pending")
         self.assertIn("503", lead.ads_conversion_ids.message)
 
@@ -295,9 +300,12 @@ class TestGoogleAdsConversions(TransactionCase):
 
     def test_network_errors_keep_the_conversion_to_send(self):
         conversion = self._queued("click-15")
-        self._run("_ads_upload", conversion, token=requests.ConnectionError("down"))
-        self.assertEqual(conversion.state, "pending")
-        self._run("_ads_upload", conversion, api=requests.Timeout("slow"))
+        with self.assertLogs(CONVERSION_LOGGER, level="WARNING") as logs:
+            self._run("_ads_upload", conversion, token=requests.ConnectionError("down"))
+            self.assertEqual(conversion.state, "pending")
+            self._run("_ads_upload", conversion, api=requests.Timeout("slow"))
+        self.assertIn("Could not reach Google to sign in: down", " ".join(logs.output))
+        self.assertIn("Could not reach Google Ads: slow", " ".join(logs.output))
         self.assertEqual(conversion.state, "pending")
         self.assertIn("slow", conversion.message)
 
@@ -332,7 +340,11 @@ class TestGoogleAdsConversions(TransactionCase):
     def test_status_read_failure_keeps_the_conversion_sent(self):
         conversion = self._queued("click-19")
         self._send(conversion)
-        self._run("_ads_check_status", conversion, api=fake_response(500, {}))
+        with self.assertLogs(CONVERSION_LOGGER, level="WARNING") as logs:
+            self._run("_ads_check_status", conversion, api=fake_response(500, {}))
+        self.assertIn(
+            "Could not read the Google Ads request req-1", " ".join(logs.output)
+        )
         self.assertEqual(conversion.state, "sent")
 
     def test_failed_request_without_indices(self):
