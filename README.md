@@ -17,7 +17,15 @@ Escodoo add-ons used to extend or customize Odoo CRM app functions.
 
 [//]: # (addons)
 
-This part will be replaced when running the oca-gen-addons-table script from OCA/maintainer-tools.
+Available addons
+----------------
+addon | version | maintainers | summary
+--- | --- | --- | ---
+[crm_ads_attribution](crm_ads_attribution/) | 16.0.1.0.1 | <a href='https://github.com/marcelsavegnago'><img src='https://github.com/marcelsavegnago.png' width='32' height='32' style='border-radius:50%;' alt='marcelsavegnago'/></a> | Record the ad click behind each lead for offline conversions
+[crm_ads_attribution_google_ads](crm_ads_attribution_google_ads/) | 16.0.1.0.0 | <a href='https://github.com/marcelsavegnago'><img src='https://github.com/marcelsavegnago.png' width='32' height='32' style='border-radius:50%;' alt='marcelsavegnago'/></a> | Send offline conversions of ad leads to Google Ads
+[crm_lead_survey](crm_lead_survey/) | 16.0.1.3.0 |  | Link surveys to CRM opportunities and require them per stage
+[crm_vbsell](crm_vbsell/) | 16.0.1.2.0 | <a href='https://github.com/marcelsavegnago'><img src='https://github.com/marcelsavegnago.png' width='32' height='32' style='border-radius:50%;' alt='marcelsavegnago'/></a> | Sync CRM opportunities with VBSell
+[crm_vbsell_cnpj_search](crm_vbsell_cnpj_search/) | 16.0.1.0.0 | <a href='https://github.com/marcelsavegnago'><img src='https://github.com/marcelsavegnago.png' width='32' height='32' style='border-radius:50%;' alt='marcelsavegnago'/></a> | Fill VBSell companies from the Brazilian CNPJ service
 
 [//]: # (end addons)
 
