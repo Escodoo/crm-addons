@@ -261,7 +261,8 @@ class TestCrmLeadSurvey(TransactionCase):
     def test_lead_back_url_for_internal_user(self):
         user_input = self._start_survey()
         url = user_input.get_lead_back_url()
-        self.assertIn("id=%s&model=crm.lead" % self.lead.id, url)
+        action = self.env.ref("crm.crm_lead_action_pipeline")
+        self.assertEqual(url, f"/odoo/action-{action.id}/{self.lead.id}")
 
     def test_lead_back_url_hidden_without_lead_or_for_public(self):
         user_input = self._start_survey()

@@ -23,7 +23,4 @@ class SurveyUserInput(models.Model):
         if not self.lead_id or not self.env.user._is_internal():
             return False
         action = self.env.ref("crm.crm_lead_action_pipeline")
-        return "/web#id=%s&model=crm.lead&view_type=form&action=%s" % (
-            self.lead_id.id,
-            action.id,
-        )
+        return f"/odoo/action-{action.id}/{self.lead_id.id}"

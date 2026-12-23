@@ -2,7 +2,6 @@
 <!-- Copyright 2026 - TODAY, Wesley Oliveira <wesley.oliveira@escodoo.com.br>
      License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
 <odoo>
-
     <template
         id="survey_fill_form_done"
         inherit_id="survey.survey_fill_form_done"
@@ -10,7 +9,7 @@
     >
         <xpath expr="//t[@t-call='survey.survey_button_retake']" position="before">
             <t t-set="lead_back_url" t-value="answer.get_lead_back_url()" />
-            <div t-if="lead_back_url" class="mt16 mb16">
+            <p t-if="lead_back_url">
                 <a
                     role="button"
                     class="btn btn-primary btn-lg"
@@ -19,8 +18,7 @@
                     <i class="fa fa-fw fa-arrow-left" role="img" aria-hidden="true" />
                     Close and return to the opportunity
                 </a>
-            </div>
+            </p>
         </xpath>
     </template>
-
 </odoo>

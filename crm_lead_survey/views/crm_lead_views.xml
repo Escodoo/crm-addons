@@ -2,7 +2,6 @@
 <!-- Copyright 2026 - TODAY, Wesley Oliveira <wesley.oliveira@escodoo.com.br>
      License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
 <odoo>
-
     <record id="crm_lead_view_form" model="ir.ui.view">
         <field name="name">crm.lead.form.survey</field>
         <field name="model">crm.lead</field>
@@ -14,17 +13,17 @@
                     type="object"
                     class="oe_stat_button"
                     icon="fa-list-alt"
-                    attrs="{'invisible': [('survey_count', '=', 0)]}"
+                    invisible="not survey_count"
                 >
                     <div class="o_stat_info">
                         <field name="survey_count" class="o_stat_value" />
                         <span
                             class="o_stat_text"
-                            attrs="{'invisible': [('survey_count', '&lt;', 2)]}"
+                            invisible="survey_count &lt; 2"
                         >Surveys</span>
                         <span
                             class="o_stat_text"
-                            attrs="{'invisible': [('survey_count', '&gt;', 1)]}"
+                            invisible="survey_count &gt; 1"
                         >Survey</span>
                     </div>
                 </button>
@@ -38,5 +37,4 @@
             </div>
         </field>
     </record>
-
 </odoo>

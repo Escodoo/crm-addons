@@ -17,17 +17,18 @@ CRM Lead Survey
     :target: http://www.gnu.org/licenses/agpl-3.0-standalone.html
     :alt: License: AGPL-3
 .. |badge3| image:: https://img.shields.io/badge/github-Escodoo%2Fcrm--addons-lightgray.png?logo=github
-    :target: https://github.com/Escodoo/crm-addons/tree/16.0/crm_lead_survey
+    :target: https://github.com/Escodoo/crm-addons/tree/18.0/crm_lead_survey
     :alt: Escodoo/crm-addons
 
 |badge1| |badge2| |badge3|
 
 This module links Survey participations to CRM opportunities.
 
-It adds a ``lead_id`` field on ``survey.user_input``, so every participation can
-point to the opportunity it was collected for, and it lets you mark CRM stages
-that the opportunity can only leave (moving forward) once it has a **completed**
-survey - either any survey, or a specific survey chosen on the stage.
+It adds a ``lead_id`` field on ``survey.user_input``, so every
+participation can point to the opportunity it was collected for, and it
+lets you mark CRM stages that the opportunity can only leave (moving
+forward) once it has a **completed** survey - either any survey, or a
+specific survey chosen on the stage.
 
 **Table of contents**
 
@@ -39,30 +40,32 @@ Usage
 
 On an opportunity form:
 
-* **Start Survey** opens a wizard to start the survey of the opportunity's
-  current stage, i.e. the stage the opportunity is in right now.
-  When that stage requires a specific survey, it is filled in and cannot be
-  changed; otherwise any survey can be picked. Confirming it creates the
-  ``survey.user_input`` already linked to the opportunity and (optionally)
-  opens the survey so it can be answered right away. Once the survey is
-  submitted, the end page shows a **Close and return to the opportunity**
-  button that brings the user back to the opportunity form (only shown to
-  internal users, not to contacts answering through the survey link).
-* The **Surveys** smart button shows only the participations of that
+- **Start Survey** opens a wizard to start the survey of the
+  opportunity's current stage, i.e. the stage the opportunity is in
+  right now. When that stage requires a specific survey, it is filled in
+  and cannot be changed; otherwise any survey can be picked. Confirming
+  it creates the ``survey.user_input`` already linked to the opportunity
+  and (optionally) opens the survey so it can be answered right away.
+  Once the survey is submitted, the end page shows a **Close and return
+  to the opportunity** button that brings the user back to the
+  opportunity form (only shown to internal users, not to contacts
+  answering through the survey link).
+- The **Surveys** smart button shows only the participations of that
   opportunity.
 
-To require a survey on a stage, go to *CRM > Configuration > Stages*, open the
-stage and check **Survey required**. From then on, moving an opportunity out of
-that stage to a later one - from the form or by dragging it in the kanban -
-raises an error unless at least one linked participation is in the
-*Completed* state. A survey that was only started or is still in progress
-does not unlock the stage. Entering the stage is always allowed, and so is
-moving the opportunity back to an earlier stage.
+To require a survey on a stage, go to *CRM > Configuration > Stages*,
+open the stage and check **Survey required**. From then on, moving an
+opportunity out of that stage to a later one - from the form or by
+dragging it in the kanban - raises an error unless at least one linked
+participation is in the *Completed* state. A survey that was only
+started or is still in progress does not unlock the stage. Entering the
+stage is always allowed, and so is moving the opportunity back to an
+earlier stage.
 
-To require one survey in particular, also fill **Required survey** on the
-stage. The opportunity then needs a completed participation *of that survey*
-to move forward; completed participations of other surveys do not unlock it.
-Leave it empty to accept any completed survey.
+To require one survey in particular, also fill **Required survey** on
+the stage. The opportunity then needs a completed participation *of that
+survey* to move forward; completed participations of other surveys do
+not unlock it. Leave it empty to accept any completed survey.
 
 Participations can also be searched and grouped by opportunity from
 *Surveys > Participations*.
@@ -73,7 +76,7 @@ Bug Tracker
 Bugs are tracked on `GitHub Issues <https://github.com/Escodoo/crm-addons/issues>`_.
 In case of trouble, please check there if your issue has already been reported.
 If you spotted it first, help us to smash it by providing a detailed and welcomed
-`feedback <https://github.com/Escodoo/crm-addons/issues/new?body=module:%20crm_lead_survey%0Aversion:%2016.0%0A%0A**Steps%20to%20reproduce**%0A-%20...%0A%0A**Current%20behavior**%0A%0A**Expected%20behavior**>`_.
+`feedback <https://github.com/Escodoo/crm-addons/issues/new?body=module:%20crm_lead_survey%0Aversion:%2018.0%0A%0A**Steps%20to%20reproduce**%0A-%20...%0A%0A**Current%20behavior**%0A%0A**Expected%20behavior**>`_.
 
 Do not contact contributors directly about support or help with technical issues.
 
@@ -81,20 +84,20 @@ Credits
 =======
 
 Authors
-~~~~~~~
+-------
 
 * Escodoo
 
 Contributors
-~~~~~~~~~~~~
+------------
 
-* `Escodoo <https://www.escodoo.com.br>`_:
+- `Escodoo <https://www.escodoo.com.br>`__:
 
-  * Wesley Oliveira <wesley.oliveira@escodoo.com.br>
+  - Wesley Oliveira <wesley.oliveira@escodoo.com.br>
 
 Maintainers
-~~~~~~~~~~~
+-----------
 
-This module is part of the `Escodoo/crm-addons <https://github.com/Escodoo/crm-addons/tree/16.0/crm_lead_survey>`_ project on GitHub.
+This module is part of the `Escodoo/crm-addons <https://github.com/Escodoo/crm-addons/tree/18.0/crm_lead_survey>`_ project on GitHub.
 
 You are welcome to contribute.

@@ -5,11 +5,11 @@
     "name": "CRM Lead Survey",
     "summary": """
         Link surveys to CRM opportunities and require them per stage""",
-    "version": "16.0.1.3.0",
+    "version": "18.0.1.0.0",
     "category": "Customer Relationship Management",
     "license": "AGPL-3",
     "author": "Escodoo",
-    "website": "https://github.com/Escodoo/crm-addons",
+    "website": "https://www.escodoo.com.br",
     "depends": ["crm", "survey"],
     "data": [
         "security/ir.model.access.csv",
