@@ -18,11 +18,11 @@
                             <field name="value_source" />
                             <field
                                 name="fixed_value"
-                                attrs="{'invisible': [('value_source', '!=', 'fixed')]}"
+                                invisible="value_source != 'fixed'"
                             />
                             <field
                                 name="currency_id"
-                                attrs="{'invisible': [('value_source', '!=', 'fixed')]}"
+                                invisible="value_source != 'fixed'"
                             />
                             <field name="active" />
                         </group>

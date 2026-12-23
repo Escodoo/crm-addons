@@ -76,7 +76,8 @@ class CrmAdsGoogleAccount(models.Model):
                 if digits and not re.fullmatch(r"\d{10}", digits):
                     raise ValidationError(
                         _(
-                            "A Google Ads customer ID has 10 digits, such as 123-456-7890."
+                            "A Google Ads customer ID has 10 digits, "
+                            "such as 123-456-7890."
                         )
                     )
 
@@ -144,11 +145,11 @@ class CrmAdsGoogleAccount(models.Model):
     def _ads_request(self, method, path, payload=None, params=None):
         """Call the Data Manager API and return the decoded JSON body."""
         self.ensure_one()
-        headers = {"Authorization": "Bearer %s" % self._ads_access_token()}
+        headers = {"Authorization": f"Bearer {self._ads_access_token()}"}
         try:
             response = requests.request(
                 method,
-                "%s/%s" % (DATA_MANAGER_URL, path),
+                f"{DATA_MANAGER_URL}/{path}",
                 json=payload,
                 params=params,
                 headers=headers,

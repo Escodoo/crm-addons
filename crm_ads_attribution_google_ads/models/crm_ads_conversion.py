@@ -96,7 +96,7 @@ class CrmAdsConversion(models.Model):
             "event_time": now,
             "value": value,
             "currency_id": currency.id if currency else False,
-            "transaction_id": "odoo-lead-%s-action-%s" % (lead.id, action.id),
+            "transaction_id": f"odoo-lead-{lead.id}-action-{action.id}",
         }
         if touch.clicked_at and now - touch.clicked_at > MAX_CLICK_AGE:
             values.update(
@@ -221,7 +221,7 @@ class CrmAdsConversion(models.Model):
                 "The conversion action is new; try again in a few hours."
             ),
         }.get(short)
-        return "%s (%s)" % (explained, short) if explained else short
+        return f"{explained} ({short})" if explained else short
 
     @api.model
     def _cron_send(self):

@@ -99,7 +99,7 @@ class TestGoogleAdsConversions(TransactionCase):
         self.assertEqual(conversion.currency_id, lead.company_currency)
         self.assertEqual(
             conversion.transaction_id,
-            "odoo-lead-%s-action-%s" % (lead.id, self.action.id),
+            f"odoo-lead-{lead.id}-action-{self.action.id}",
         )
 
     def test_conversion_is_queued_once(self):
