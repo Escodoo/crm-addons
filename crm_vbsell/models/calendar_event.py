@@ -45,7 +45,7 @@ class CalendarEvent(models.Model):
         )
         # Calendar logs the meeting only when the opportunity is already
         # set during create. A Google sync does not know the lead yet.
-        lead.log_meeting(self.name, self.start, self.duration)
+        lead.log_meeting(self)
 
     def _vbsell_is_linkable_event(self):
         self.ensure_one()

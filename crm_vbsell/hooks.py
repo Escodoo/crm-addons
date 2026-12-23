@@ -1,12 +1,9 @@
 # Copyright 2026 - TODAY, Marcel Savegnago <marcel.savegnago@escodoo.com.br>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-from odoo import SUPERUSER_ID, api
 
-
-def post_init_hook(cr, registry):
+def post_init_hook(env):
     """Copy the legacy Studio column into the module field when it exists."""
-    env = api.Environment(cr, SUPERUSER_ID, {})
     env.cr.execute(
         """
         SELECT 1

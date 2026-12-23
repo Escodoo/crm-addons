@@ -155,7 +155,7 @@ class CrmVbsellCase(TransactionCase):
     def _post_raw(self, raw, secret="test-secret", header=None):
         if header is None:
             digest = hmac.new((secret or "").encode(), raw, sha256).hexdigest()
-            header = "sha256=%s" % digest
+            header = f"sha256={digest}"
         headers = {"X-Webhook-Signature": header} if header else {}
         http_request = _HttpRequest(raw, headers)
         fake = _Request(http_request, self.env)
@@ -383,7 +383,7 @@ class TestCrmVbsell(CrmVbsellCase):
             "x_vbsell_id = %s WHERE id = %s",
             ("legacy-1", lead.id),
         )
-        post_init_hook(self.env.cr, self.env.registry)
+        post_init_hook(self.env)
         lead.invalidate_recordset(["vbsell_opportunity_id"])
         self.assertEqual(lead.vbsell_opportunity_id, "legacy-1")
 
@@ -716,11 +716,14 @@ class TestCrmVbsell(CrmVbsellCase):
 
     def test_sync_failure_post_error_is_logged(self):
         lead = self._lead(self.stage_contacted, opportunity_id="opp-chatter")
-        with patch.object(
-            type(lead), "message_post", side_effect=RuntimeError("chatter down")
-        ), self.assertLogs(
-            "odoo.addons.crm_vbsell.models.crm_lead", level="ERROR"
-        ) as logs:
+        with (
+            patch.object(
+                type(lead), "message_post", side_effect=RuntimeError("chatter down")
+            ),
+            self.assertLogs(
+                "odoo.addons.crm_vbsell.models.crm_lead", level="ERROR"
+            ) as logs,
+        ):
             lead._vbsell_post_sync_failure(UserError("boom"))
         self.assertIn("could not post the sync failure", " ".join(logs.output))
 
@@ -735,30 +738,45 @@ class TestCrmVbsell(CrmVbsellCase):
 
     def test_api_errors_are_reported(self):
         api = self.env["vbsell.api"]
-        with patch(
-            "odoo.addons.crm_vbsell.models.vbsell_api.requests.get",
-            side_effect=requests.RequestException("down"),
-        ), self.assertRaises(UserError):
+        with (
+            patch(
+                "odoo.addons.crm_vbsell.models.vbsell_api.requests.get",
+                side_effect=requests.RequestException("down"),
+            ),
+            self.assertRaises(UserError),
+        ):
             api.get_contact(self.company, "c-1")
-        with patch(
-            "odoo.addons.crm_vbsell.models.vbsell_api.requests.get",
-            return_value=_ApiResponse(404, {}),
-        ), self.assertRaises(UserError):
+        with (
+            patch(
+                "odoo.addons.crm_vbsell.models.vbsell_api.requests.get",
+                return_value=_ApiResponse(404, {}),
+            ),
+            self.assertRaises(UserError),
+        ):
             api.get_contact(self.company, "c-1")
-        with patch(
-            "odoo.addons.crm_vbsell.models.vbsell_api.requests.get",
-            return_value=_ApiResponse(200, []),
-        ), self.assertRaises(UserError):
+        with (
+            patch(
+                "odoo.addons.crm_vbsell.models.vbsell_api.requests.get",
+                return_value=_ApiResponse(200, []),
+            ),
+            self.assertRaises(UserError),
+        ):
             api.get_contact(self.company, "c-1")
-        with patch(
-            "odoo.addons.crm_vbsell.models.vbsell_api.requests.get",
-            return_value=_ApiResponse(200, {"data": ["not", "a", "contact"]}),
-        ), self.assertRaises(UserError):
+        with (
+            patch(
+                "odoo.addons.crm_vbsell.models.vbsell_api.requests.get",
+                return_value=_ApiResponse(200, {"data": ["not", "a", "contact"]}),
+            ),
+            self.assertRaises(UserError),
+        ):
             api.get_contact(self.company, "c-1")
-        with patch(
-            "odoo.addons.crm_vbsell.models.vbsell_api.requests.patch",
-            side_effect=requests.RequestException("down"),
-        ), self.assertRaises(UserError):
+        with (
+            patch(
+                "odoo.addons.crm_vbsell.models.vbsell_api.requests.patch",
+                side_effect=requests.RequestException("down"),
+            ),
+            self.assertRaises(UserError),
+        ):
             api.patch_opportunity(self.company, "opp-1", "qualified")
 
     def _settings_vals(self, **overrides):
@@ -1050,7 +1068,7 @@ class TestCrmVbsell(CrmVbsellCase):
         with self._as_google_events():
             event = self._meeting(partner)
         self.assertEqual(event.opportunity_id, lead)
-        self.assertEqual(lead.calendar_event_count, 1)
+        self.assertEqual(lead.calendar_event_ids, event)
         notes = " ".join(body or "" for body in lead.message_ids.mapped("body"))
         self.assertIn("Discovery", notes)
 
@@ -1196,7 +1214,7 @@ class TestCrmVbsellAdsAttribution(CrmVbsellCase):
     def test_lead_without_attribution_has_no_touch(self):
         self._require_ads_attribution()
         for attribution in (None, "gclid=1", {"channel": "whatsapp"}):
-            opportunity_id = "opp-none-%s" % type(attribution).__name__
+            opportunity_id = f"opp-none-{type(attribution).__name__}"
             status, body = self._post_with_contact(
                 self._attributed_payload(
                     "qualified", attribution, opportunity_id=opportunity_id

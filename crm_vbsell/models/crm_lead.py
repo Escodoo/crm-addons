@@ -236,12 +236,9 @@ class CrmLead(models.Model):
             if value and value not in variants:
                 variants.append(value)
         if len(digits) == 14:
-            formatted = "{}.{}.{}/{}-{}".format(
-                digits[:2],
-                digits[2:5],
-                digits[5:8],
-                digits[8:12],
-                digits[12:],
+            formatted = (
+                f"{digits[:2]}.{digits[2:5]}.{digits[5:8]}/"
+                f"{digits[8:12]}-{digits[12:]}"
             )
             if formatted not in variants:
                 variants.append(formatted)

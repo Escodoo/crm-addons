@@ -4,10 +4,10 @@
 {
     "name": "CRM VBSell",
     "summary": "Sync CRM opportunities with VBSell",
-    "version": "16.0.1.2.0",
+    "version": "18.0.1.0.0",
     "license": "AGPL-3",
     "author": "Escodoo",
-    "website": "https://github.com/Escodoo/crm-addons",
+    "website": "https://www.escodoo.com.br",
     "maintainers": ["marcelsavegnago"],
     "development_status": "Beta",
     "category": "Sales/CRM",
