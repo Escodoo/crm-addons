@@ -103,7 +103,7 @@ class CrmAdsTouch(models.Model):
 
         def text(key, limit=MAX_VALUE_LENGTH):
             value = payload.get(key)
-            if value is None or isinstance(value, (dict, list)):
+            if value is None or isinstance(value, dict | list):
                 return False
             value = str(value).strip()
             return value[:limit] or False
@@ -138,7 +138,7 @@ class CrmAdsTouch(models.Model):
         if value in (None, "", False):
             return False
         try:
-            if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if isinstance(value, int | float) and not isinstance(value, bool):
                 moment = datetime.fromtimestamp(value, timezone.utc)
             else:
                 moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
