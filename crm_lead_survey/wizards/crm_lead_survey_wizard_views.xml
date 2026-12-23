@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 - TODAY, Wesley Oliveira <wesley.oliveira@escodoo.com.br>
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="crm_lead_survey_wizard_view_form" model="ir.ui.view">
+        <field name="name">crm.lead.survey.wizard.form</field>
+        <field name="model">crm.lead.survey.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Start Survey">
+                <group>
+                    <field name="lead_id" readonly="1" options="{'no_open': True}" />
+                    <field name="survey_locked" invisible="1" />
+                    <field
+                        name="stage_id"
+                        options="{'no_open': True}"
+                        invisible="not stage_id"
+                    />
+                    <field
+                        name="survey_id"
+                        options="{'no_create': True, 'no_open': True}"
+                        readonly="survey_locked"
+                        force_save="1"
+                    />
+                    <field name="start_now" />
+                    <field
+                        name="partner_id"
+                        options="{'no_create_edit': True}"
+                        invisible="start_now"
+                    />
+                    <field name="deadline" invisible="start_now" />
+                </group>
+                <footer>
+                    <button
+                        name="action_confirm"
+                        string="Start Survey"
+                        type="object"
+                        class="btn-primary"
+                        data-hotkey="q"
+                    />
+                    <button
+                        string="Cancel"
+                        class="btn-secondary"
+                        special="cancel"
+                        data-hotkey="z"
+                    />
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="crm_lead_survey_wizard_action" model="ir.actions.act_window">
+        <field name="name">Start Survey</field>
+        <field name="res_model">crm.lead.survey.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="crm_lead_survey_wizard_view_form" />
+        <field name="target">new</field>
+    </record>
+</odoo>
